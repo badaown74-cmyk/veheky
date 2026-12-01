@@ -1,0 +1,92 @@
+{
+  "project": "Vỉa Hè Ký",
+  "pack": "art-audio-fx-character-actions-v4",
+  "assets": [
+    {
+      "path": "assets/art/pho-stall-morning.png",
+      "type": "image/png",
+      "role": "background-concept"
+    },
+    {
+      "path": "assets/art/vhk-art-direction-board.png",
+      "type": "image/png",
+      "role": "art-direction-reference"
+    },
+    {
+      "path": "assets/audio/ambience-street.wav",
+      "type": "audio/wav",
+      "role": "street-ambience",
+      "loop": true
+    },
+    {
+      "path": "assets/audio/ambience-kitchen.wav",
+      "type": "audio/wav",
+      "role": "kitchen-ambience",
+      "loop": true
+    },
+    {
+      "path": "assets/audio/sfx-bell.wav",
+      "type": "audio/wav",
+      "role": "ui-bell"
+    },
+    {
+      "path": "assets/audio/sfx-coin.wav",
+      "type": "audio/wav",
+      "role": "reward"
+    },
+    {
+      "path": "assets/audio/sfx-click.wav",
+      "type": "audio/wav",
+      "role": "ui-click"
+    },
+    {
+      "path": "assets/audio/sfx-sizzle.wav",
+      "type": "audio/wav",
+      "role": "cooking"
+    },
+    {
+      "path": "assets/audio/sfx-rain.wav",
+      "type": "audio/wav",
+      "role": "weather-rain"
+    },
+    {
+      "path": "assets/fx/vhk-fx.js",
+      "type": "text/javascript",
+      "role": "canvas-fx-audio-helper"
+    },
+    {
+      "path": "assets/art/characters-v1.png",
+      "type": "image/png",
+      "role": "character-sprite-atlas",
+      "grid": "4x4",
+      "characters": [
+        "owner",
+        "lan",
+        "helper",
+        "customer"
+      ],
+      "frames": [
+        "idle",
+        "walkA",
+        "walkB",
+        "action"
+      ]
+    },
+    {
+      "path": "assets/fx/vhk-character-sprites.js",
+      "type": "text/javascript",
+      "role": "character-sprite-runtime"
+    },
+    {
+      "path": "assets/art/characters/manifest.json",
+      "type": "application/json",
+      "role": "character-action-frame-manifest",
+      "frames": 16
+    },
+    {
+      "path": "assets/fx/vhk-character-actions.js",
+      "type": "text/javascript",
+      "role": "character-action-animation-runtime"
+    }
+  ]
+}

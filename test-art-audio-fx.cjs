@@ -1,0 +1,13 @@
+const fs=require('fs');const vm=require('vm');const assert=require('assert');
+const root=__dirname;const html=fs.readFileSync(root+'/index.html','utf8');
+const fxModule=fs.readFileSync(root+'/assets/fx/vhk-fx.js','utf8');
+assert(html.includes('assets/fx/vhk-game-integration.js'),'game page must load integration module');
+assert(fs.existsSync(root+'/assets/audio/ambience-street.wav'),'street ambience asset exists');
+assert(fs.existsSync(root+'/assets/art/pho-stall-morning.png'),'pho background asset exists');
+assert(fxModule.includes('global.VHKFX')&&fxModule.includes('global.VHKAudio'),'FX and audio APIs are exported');
+const integration=fs.readFileSync(root+'/assets/fx/vhk-game-integration.js','utf8');
+assert(integration.includes('VHKFX.create'),'integration creates canvas effects');
+assert(integration.includes('ambience-street.wav'),'integration uses street ambience');
+assert(integration.includes('ambience-kitchen.wav'),'integration uses kitchen ambience');
+assert(integration.includes('visibilitychange'),'integration handles background tab audio');
+console.log('Art/audio/fx integration checks passed');

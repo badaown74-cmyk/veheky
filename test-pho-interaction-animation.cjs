@@ -1,0 +1,11 @@
+const fs = require('fs');
+const assert = require('assert');
+const html = fs.readFileSync(__dirname + '/index.html', 'utf8');
+assert(html.includes('const VHK_KITCHEN=new Map()'), 'kitchen activity must be transient runtime state, not saved player data');
+assert(html.includes('VHK_KITCHEN.set(i,'), 'successful sales must trigger kitchen preparation/service animation');
+assert(html.includes('function drawKitchenAction('), 'stall renderer must have a kitchen action renderer');
+assert(html.includes('drawKitchenAction(c,s,i,x,by,t)'), 'stall render must display active kitchen action');
+assert(html.includes('sizzle(){'), 'kitchen service must have a dedicated sound effect');
+assert(html.includes("state==='wait'?'action'"), 'waiting customers must retain their order/wait action state');
+assert(!/VHK_KITCHEN\s*:\s*|kitchenActivity\s*:/.test(html), 'transient kitchen animation must not alter save schema');
+console.log('Pho interaction animation checks passed');

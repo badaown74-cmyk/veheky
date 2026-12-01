@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: via-he-ky-playtest
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: VHK_REQUIRE_HTTPS
+        value: "1"
+      - key: VHK_TRUST_PROXY
+        value: "1"

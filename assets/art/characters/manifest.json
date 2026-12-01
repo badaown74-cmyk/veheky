@@ -1,0 +1,148 @@
+{
+  "name": "Vỉa Hè Ký character action sprites",
+  "version": 1,
+  "source": "../characters-v1.png",
+  "characters": [
+    "owner",
+    "lan",
+    "helper",
+    "customer"
+  ],
+  "actions": [
+    "idle",
+    "walk-a",
+    "walk-b",
+    "action"
+  ],
+  "frames": [
+    {
+      "character": "owner",
+      "action": "idle",
+      "file": "owner-idle.png",
+      "width": 142,
+      "height": 294,
+      "alpha": "RGBA"
+    },
+    {
+      "character": "owner",
+      "action": "walk-a",
+      "file": "owner-walk-a.png",
+      "width": 160,
+      "height": 294,
+      "alpha": "RGBA"
+    },
+    {
+      "character": "owner",
+      "action": "walk-b",
+      "file": "owner-walk-b.png",
+      "width": 167,
+      "height": 297,
+      "alpha": "RGBA"
+    },
+    {
+      "character": "owner",
+      "action": "action",
+      "file": "owner-action.png",
+      "width": 162,
+      "height": 296,
+      "alpha": "RGBA"
+    },
+    {
+      "character": "lan",
+      "action": "idle",
+      "file": "lan-idle.png",
+      "width": 111,
+      "height": 299,
+      "alpha": "RGBA"
+    },
+    {
+      "character": "lan",
+      "action": "walk-a",
+      "file": "lan-walk-a.png",
+      "width": 159,
+      "height": 296,
+      "alpha": "RGBA"
+    },
+    {
+      "character": "lan",
+      "action": "walk-b",
+      "file": "lan-walk-b.png",
+      "width": 171,
+      "height": 297,
+      "alpha": "RGBA"
+    },
+    {
+      "character": "lan",
+      "action": "action",
+      "file": "lan-action.png",
+      "width": 185,
+      "height": 292,
+      "alpha": "RGBA"
+    },
+    {
+      "character": "helper",
+      "action": "idle",
+      "file": "helper-idle.png",
+      "width": 107,
+      "height": 298,
+      "alpha": "RGBA"
+    },
+    {
+      "character": "helper",
+      "action": "walk-a",
+      "file": "helper-walk-a.png",
+      "width": 162,
+      "height": 296,
+      "alpha": "RGBA"
+    },
+    {
+      "character": "helper",
+      "action": "walk-b",
+      "file": "helper-walk-b.png",
+      "width": 168,
+      "height": 297,
+      "alpha": "RGBA"
+    },
+    {
+      "character": "helper",
+      "action": "action",
+      "file": "helper-action.png",
+      "width": 192,
+      "height": 296,
+      "alpha": "RGBA"
+    },
+    {
+      "character": "customer",
+      "action": "idle",
+      "file": "customer-idle.png",
+      "width": 121,
+      "height": 297,
+      "alpha": "RGBA"
+    },
+    {
+      "character": "customer",
+      "action": "walk-a",
+      "file": "customer-walk-a.png",
+      "width": 164,
+      "height": 297,
+      "alpha": "RGBA"
+    },
+    {
+      "character": "customer",
+      "action": "walk-b",
+      "file": "customer-walk-b.png",
+      "width": 180,
+      "height": 295,
+      "alpha": "RGBA"
+    },
+    {
+      "character": "customer",
+      "action": "action",
+      "file": "customer-action.png",
+      "width": 272,
+      "height": 273,
+      "alpha": "RGBA"
+    }
+  ],
+  "alpha_note": "Each extracted PNG preserves the original RGBA alpha channel; no checkerboard/background removal was needed."
+}

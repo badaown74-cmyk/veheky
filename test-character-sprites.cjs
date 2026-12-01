@@ -1,0 +1,11 @@
+const fs=require('fs');const assert=require('assert');
+const root=__dirname;
+const html=fs.readFileSync(root+'/index.html','utf8');
+assert(html.includes('assets/fx/vhk-character-sprites.js'),'game must load the character sprite runtime');
+assert(html.includes('assets/fx/vhk-character-sprites.js'),'game must load the character sprite runtime');
+const js=fs.readFileSync(root+'/assets/fx/vhk-character-sprites.js','utf8');
+assert(js.includes('VHKCharacters'),'character sprite API must be exposed');
+for(const name of ['owner','lan','helper','customer'])assert(js.includes(name),'missing character '+name);
+assert(js.includes('drawFrame'),'runtime must expose frame drawing');
+assert(fs.existsSync(root+'/assets/art/characters-v1.png'),'sprite atlas must exist');
+console.log('Character sprite asset checks passed');

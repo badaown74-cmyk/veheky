@@ -1,0 +1,32 @@
+VIA HE KY - GOI CHOI THU WEB FULL-STACK (NODE.JS + WEBSOCKET)
+
+MUC DICH
+- Chay ca giao dien index.html, REST API /api/* va WebSocket /ws tren cung mot host.
+- Dung Render Web Service (khong chon Static Site), vi game can Node.js va WebSocket.
+
+CAU HINH BLUEPRINT
+- File render.yaml da duoc dinh kem.
+- Build: npm install
+- Start: npm start
+- Health check: /health
+- Node 22
+- HTTPS bat buoc qua proxy Render.
+
+TRIEN KHAI
+1. Day toan bo thu muc nay len mot GitHub repository (bao gom assets/ va render.yaml).
+2. Dang nhap Render, chon New > Blueprint, ket noi repository vua tao va ap dung render.yaml.
+3. Chon goi Free neu chi choi thu; Render tao mot public onrender.com URL sau khi build thanh cong.
+4. Mo URL do tren iPhone bang Safari. Dang ky tai khoan va tao phong de thu multiplayer.
+
+CANH BAO GOI MIEN PHI
+- Render Free Web Service ngu sau 15 phut khong co request/WS message; lan mo lai co the mat khoang 1 phut.
+- Filesystem free la ephemeral; server-data/accounts.json co the mat sau khi service restart/ngu.
+- Vi vay day la moi truong playtest, KHONG dung de luu tai khoan/nhan vat quan trong. Can kho du lieu ben ngoai ben vung (Postgres/Supabase) va dieu chinh server persistence truoc khi mo cho nhieu nguoi choi lau dai.
+- Render Free Postgres het han sau 30 ngay, khong nen xem la luu tru vinh vien.
+
+KIEM TRA
+- npm test
+- GET /health phai tra JSON ok:true.
+- GET /index.html phai tra trang game.
+
+KHONG CO SECRET NAO CAN THEM CHO BAN CHOI THU HIEN TAI.

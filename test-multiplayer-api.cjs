@@ -1,0 +1,125 @@
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const net = require('node:net');
+(async()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'vhk-api-'));
+  const probe=net.createServer(); await new Promise(r=>probe.listen(0,'127.0.0.1',r)); const port=probe.address().port; await new Promise(r=>probe.close(r));
+  const child=spawn(process.execPath,['server.js'],{cwd:__dirname,env:{...process.env,PORT:String(port),HOST:'127.0.0.1',VHK_DATA_DIR:dir},stdio:'ignore'});
+  const base=`http://127.0.0.1:${port}`;
+  async function wait(){for(let i=0;i<60;i++){try{if((await fetch(base+'/health')).ok)return}catch{} await new Promise(r=>setTimeout(r,100));}throw Error('server did not start')}
+  async function req(url,method='GET',body,token){const r=await fetch(base+url,{method,headers:{...(body?{'content-type':'application/json'}:{}),...(token?{authorization:`Bearer ${token}`}:{})},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json().catch(()=>null)}}
+  try{
+    await wait();
+    // WebSocket upgrade handshake is available without third-party dependencies.
+    const wsKey=Buffer.from('vhk-test-websocket-key').toString('base64');
+    const wsResponse=await new Promise((resolve,reject)=>{const s=require('node:net').connect(port,'127.0.0.1',()=>s.write('GET /ws HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: '+wsKey+'\r\nSec-WebSocket-Version: 13\r\n\r\n'));let out='';s.on('data',d=>{out+=d.toString();s.destroy();resolve(out)});s.on('error',reject)});
+    assert.match(wsResponse,/101 Switching Protocols/); assert.match(wsResponse,/Sec-WebSocket-Accept:/);
+    const serverSource=fs.readFileSync(path.join(__dirname,'server.js'),'utf8');
+    assert.ok(serverSource.includes("wsBroadcast(room,'room',{event:'joined'"),'join lifecycle event is broadcast');
+    assert.ok(serverSource.includes("wsBroadcast(room,'room',{event:'left'"),'leave lifecycle event is broadcast');
+    assert.ok(serverSource.includes("wsBroadcast(room,'players'"),'roster changes are pushed to room clients');
+    assert.ok(serverSource.includes("wsBroadcast(room,'world_event',{event})"),'validated world events are broadcast to room clients');
+    assert.ok(serverSource.includes("wsBroadcast(room,'world_activity',{activity:room.activity,item})"),'validated room activity is broadcast to room clients');
+    assert.ok(serverSource.includes("wsBroadcast(room,'shop_order',{order,shop:room.shop})"),'confirmed shop orders are broadcast to room clients');
+    assert.ok(serverSource.includes("wsBroadcast(room,'shop_state',{shop:room.shop,by:user.username})"),'shop opening state is broadcast to room clients');
+    assert.ok(serverSource.includes("wsBroadcast(room,'shop_staff',{staff,shop:room.shop})"),'staff hires are broadcast to room clients');
+    assert.ok(serverSource.includes("wsBroadcast(room,'shop_order_status',{order,shop:room.shop})"),'order workflow updates are broadcast to room clients');
+    const health=await fetch(base+'/health'); assert.equal(health.status,200); assert.equal(health.headers.get('x-frame-options'),'DENY');
+    const bad=await req('/api/register','POST',{username:'a',password:'123'}); assert.equal(bad.status,400);
+    const reg=await req('/api/register','POST',{username:'nguoichoi1',password:'MatKhau!123'}); assert.equal(reg.status,201); assert.ok(reg.data.token);
+    const dup=await req('/api/register','POST',{username:'nguoichoi1',password:'MatKhau!123'}); assert.equal(dup.status,409);
+    const badLogin=await req('/api/login','POST',{username:'nguoichoi1',password:'wrong-password'}); assert.equal(badLogin.status,401);
+    const login=await req('/api/login','POST',{username:'nguoichoi1',password:'MatKhau!123'}); assert.equal(login.status,200);
+    const saved=await req('/api/save','PUT',{game:{money:500,day:2}},reg.data.token); assert.equal(saved.status,200);
+    const loaded=await req('/api/save','GET',null,login.data.token); assert.equal(loaded.data.save.game.money,500);
+    const room=await req('/api/rooms','POST',{name:'Quan Pho'},reg.data.token); assert.equal(room.status,201); assert.ok(room.data.code);
+    const guest=await req('/api/register','POST',{username:'nguoichoi2',password:'MatKhau!456'}); assert.equal(guest.status,201);
+    const joined=await req('/api/rooms/join','POST',{code:room.data.code},guest.data.token); assert.equal(joined.status,200);
+    const invalidBeat=await req('/api/rooms/presence','POST',{x:123,y:456},guest.data.token); assert.equal(invalidBeat.status,400);
+    const beat=await req('/api/rooms/presence','POST',{x:123,y:456,dir:2,moving:true},guest.data.token); assert.equal(beat.status,200);
+    const players=await req('/api/rooms/players','GET',null,reg.data.token); assert.equal(players.status,200); assert.equal(players.data.players.length,2);
+    const guestState=players.data.players.find(p=>p.username==='nguoichoi2'); assert.equal(guestState.x,123); assert.equal(guestState.y,456); assert.equal(guestState.dir,2); assert.equal(guestState.moving,true);
+    const chat=await req('/api/rooms/chat','POST',{message:'Xin chào khu phố'},guest.data.token); assert.equal(chat.status,201);
+    const chatRead=await req('/api/rooms/chat','GET',null,reg.data.token); assert.equal(chatRead.data.messages[0].message,'Xin chào khu phố');
+    const invalidWorldEvent=await req('/api/rooms/event','POST',{type:'grant_money',targetId:'shop'},guest.data.token); assert.equal(invalidWorldEvent.status,400);
+    const badWorldTarget=await req('/api/rooms/event','POST',{type:'interact',targetId:'../admin'},guest.data.token); assert.equal(badWorldTarget.status,400);
+    const worldEvent=await req('/api/rooms/event','POST',{type:'emote',targetId:'wave',money:999999,items:['legendary']},guest.data.token); assert.equal(worldEvent.status,201); assert.equal(worldEvent.data.event.username,'nguoichoi2'); assert.equal(worldEvent.data.event.type,'emote'); assert.ok(worldEvent.data.event.id); assert.equal('money' in worldEvent.data.event,false); assert.equal('items' in worldEvent.data.event,false);
+    const worldEvents=await req('/api/rooms/events','GET',null,reg.data.token); assert.equal(worldEvents.status,200); assert.equal(worldEvents.data.events[0].targetId,'wave');
+    const shopInitial=await req('/api/rooms/shop','GET',null,reg.data.token); assert.equal(shopInitial.status,200); assert.equal(shopInitial.data.shop.stock.pho,20); assert.equal(shopInitial.data.shop.isOpen,true);
+    const badOrder=await req('/api/rooms/shop/order','POST',{item:'gold',quantity:1},guest.data.token); assert.equal(badOrder.status,400);
+    const order=await req('/api/rooms/shop/order','POST',{item:'pho',quantity:2,price:1,money:999999},guest.data.token); assert.equal(order.status,201); assert.equal(order.data.order.total,90000); assert.equal(order.data.shop.stock.pho,18); assert.equal(order.data.shop.cash,90000); assert.equal('money' in order.data.order,false);
+    const hireGuest=await req('/api/rooms/shop/staff','POST',{name:'Bếp phụ',role:'cook'},guest.data.token); assert.equal(hireGuest.status,403);
+    const hireCook=await req('/api/rooms/shop/staff','POST',{name:'Bếp An',role:'cook'},reg.data.token); assert.equal(hireCook.status,201); assert.equal(hireCook.data.shop.cash,85000); assert.ok(hireCook.data.staff.personality); assert.ok(hireCook.data.staff.diligence>=60); assert.equal(hireCook.data.staff.stamina,100); assert.equal(hireCook.data.staff.skill,1);
+    const hireServer=await req('/api/rooms/shop/staff','POST',{name:'Phục vụ Lan',role:'server'},reg.data.token); assert.equal(hireServer.status,201);
+    const badTransition=await req('/api/rooms/shop/order/status','POST',{orderId:order.data.order.id,status:'served',staffId:hireCook.data.staff.id},guest.data.token); assert.equal(badTransition.status,409);
+    const startOrder=await req('/api/rooms/shop/order/status','POST',{orderId:order.data.order.id,status:'cooking',staffId:hireCook.data.staff.id},guest.data.token); assert.equal(startOrder.status,200); assert.equal(startOrder.data.order.status,'cooking');
+    const readyOrder=await req('/api/rooms/shop/order/status','POST',{orderId:order.data.order.id,status:'ready',staffId:hireCook.data.staff.id},guest.data.token); assert.equal(readyOrder.status,200);
+    const wrongWorker=await req('/api/rooms/shop/order/status','POST',{orderId:order.data.order.id,status:'served',staffId:hireCook.data.staff.id},guest.data.token); assert.equal(wrongWorker.status,409);
+    const servedOrder=await req('/api/rooms/shop/order/status','POST',{orderId:order.data.order.id,status:'served',staffId:hireServer.data.staff.id},guest.data.token); assert.equal(servedOrder.status,200); assert.equal(servedOrder.data.order.status,'served');
+    const shopRead=await req('/api/rooms/shop','GET',null,reg.data.token); assert.equal(shopRead.data.shop.orders.length,1); assert.equal(shopRead.data.shop.cash,80000);
+    const supplyBad=await req('/api/rooms/shop/supply','POST',{item:'diamonds',quantity:2},reg.data.token); assert.equal(supplyBad.status,400);
+    const supply=await req('/api/rooms/shop/supply','POST',{item:'noodles',quantity:2,unitPrice:1},reg.data.token); assert.equal(supply.status,201); assert.equal(supply.data.purchase.total,10000); assert.equal(supply.data.shop.cash,70000); assert.equal(supply.data.shop.ingredients.noodles,2);
+    await new Promise(r=>setTimeout(r,450)); const cookMissing=await req('/api/rooms/shop/cook','POST',{quantity:1},reg.data.token); assert.equal(cookMissing.status,409);
+    for(const item of ['broth','beef']){await new Promise(r=>setTimeout(r,450));const q=await req('/api/rooms/shop/supply','POST',{item,quantity:2},reg.data.token);assert.equal(q.status,201)}
+    await new Promise(r=>setTimeout(r,450)); const cooked=await req('/api/rooms/shop/cook','POST',{quantity:2,bonus:999},guest.data.token); assert.equal(cooked.status,201); assert.equal(cooked.data.shop.stock.pho,20); assert.equal(cooked.data.shop.ingredients.noodles,0); assert.equal(cooked.data.cook.quantity,2); assert.equal('bonus' in cooked.data.cook,false);
+    const closed=await req('/api/rooms/shop/open','POST',{open:false},reg.data.token); assert.equal(closed.status,200); const closedOrder=await req('/api/rooms/shop/order','POST',{item:'pho',quantity:1},guest.data.token); assert.equal(closedOrder.status,409);
+    const reopenByGuest=await req('/api/rooms/shop/open','POST',{open:true},guest.data.token); assert.equal(reopenByGuest.status,403);
+    const reopened=await req('/api/rooms/shop/open','POST',{open:true},reg.data.token); assert.equal(reopened.status,200);
+    const autoOrder=await req('/api/rooms/shop/order','POST',{item:'pho',quantity:5},guest.data.token); assert.equal(autoOrder.status,201);
+    const workByGuest=await req('/api/rooms/shop/shift/work','POST',{},guest.data.token); assert.equal(workByGuest.status,403);
+    const autoWork1=await req('/api/rooms/shop/shift/work','POST',{},reg.data.token); assert.equal(autoWork1.status,200); assert.equal(autoWork1.data.order.status,'cooking');
+    const autoWork2=await req('/api/rooms/shop/shift/work','POST',{},reg.data.token); assert.equal(autoWork2.status,200); assert.equal(autoWork2.data.order.status,'ready');
+    const autoWork3=await req('/api/rooms/shop/shift/work','POST',{},reg.data.token); assert.equal(autoWork3.status,200); assert.equal(autoWork3.data.order.status,'served');
+    const advanceGuest=await req('/api/rooms/shop/shift/advance','POST',{shift:'morning'},guest.data.token); assert.equal(advanceGuest.status,403);
+    const advanceMorning=await req('/api/rooms/shop/shift/advance','POST',{shift:'morning',stamina:999,xp:999},reg.data.token); assert.equal(advanceMorning.status,200); assert.equal(advanceMorning.data.shift.current,'morning'); assert.ok(advanceMorning.data.staff.every(x=>x.stamina<100&&x.xp>=5));
+    const skipShift=await req('/api/rooms/shop/shift/advance','POST',{shift:'evening'},reg.data.token); assert.equal(skipShift.status,409);
+    const trainGuest=await req('/api/rooms/shop/staff/train','POST',{staffId:hireCook.data.staff.id},guest.data.token); assert.equal(trainGuest.status,403);
+    const train=await req('/api/rooms/shop/staff/train','POST',{staffId:hireCook.data.staff.id,skill:99},reg.data.token); assert.equal(train.status,200); assert.equal(train.data.staff.skill,2); assert.equal(train.data.shop.cash,245000-20000);
+    const manageGuest=await req('/api/rooms/shop/staff/manage','POST',{action:'bonus',staffId:hireCook.data.staff.id},guest.data.token); assert.equal(manageGuest.status,403);
+    const badSchedule=await req('/api/rooms/shop/staff/manage','POST',{action:'schedule',staffId:hireCook.data.staff.id,workShifts:['midnight']},reg.data.token); assert.equal(badSchedule.status,400);
+    const schedule=await req('/api/rooms/shop/staff/manage','POST',{action:'schedule',staffId:hireCook.data.staff.id,workShifts:['morning','evening']},reg.data.token); assert.equal(schedule.status,200); assert.deepEqual(schedule.data.staff.workShifts,['morning','evening']);
+    const bonus=await req('/api/rooms/shop/staff/manage','POST',{action:'bonus',staffId:hireCook.data.staff.id,amount:999999,mood:999},reg.data.token); assert.equal(bonus.status,200); assert.equal(bonus.data.bonus,5000); assert.equal(bonus.data.staff.mood,Math.min(100,schedule.data.staff.mood+10)); assert.equal(bonus.data.shop.cash,225000-5000);
+    const invalidDismiss=await req('/api/rooms/shop/staff/manage','POST',{action:'dismiss',staffId:'missing'},reg.data.token); assert.equal(invalidDismiss.status,404);
+    const payroll=await req('/api/rooms/shop/shift/close','POST',{day:1},reg.data.token); assert.equal(payroll.status,200); assert.equal(payroll.data.payroll.total,220000);
+    const payrollAgain=await req('/api/rooms/shop/shift/close','POST',{day:1},reg.data.token); assert.equal(payrollAgain.status,200); assert.equal(payrollAgain.data.payroll.paid,false);
+    const managerGuest=await req('/api/rooms/shop/staff/manager','POST',{action:'appoint',staffId:hireServer.data.staff.id},guest.data.token); assert.equal(managerGuest.status,403);
+    const managerSet=await req('/api/rooms/shop/staff/manager','POST',{action:'appoint',staffId:hireServer.data.staff.id},reg.data.token); assert.equal(managerSet.status,200); assert.equal(managerSet.data.manager.id,hireServer.data.staff.id);
+    const managerReport=await req('/api/rooms/shop/report?day=1','GET',null,reg.data.token); assert.equal(managerReport.status,200); assert.equal(managerReport.data.revenue,315000); assert.equal(managerReport.data.expenses,60000); assert.equal(managerReport.data.payroll,220000); assert.equal(managerReport.data.estimatedProfit,35000); assert.equal(managerReport.data.manager.id,hireServer.data.staff.id);
+    const badReport=await req('/api/rooms/shop/report?day=0','GET',null,reg.data.token); assert.equal(badReport.status,400);
+    const invalidActivity=await req('/api/rooms/activity','POST',{action:'grant_money'},guest.data.token); assert.equal(invalidActivity.status,400);
+    const activity=await req('/api/rooms/activity','POST',{action:'shop_visit',money:99999,reward:99999},guest.data.token); assert.equal(activity.status,201); assert.equal(activity.data.activity.shopVisits,1); assert.equal('money' in activity.data.item,false);
+    const activityTooFast=await req('/api/rooms/activity','POST',{action:'npc_greet'},guest.data.token); assert.equal(activityTooFast.status,429);
+    const activityRead=await req('/api/rooms/activity','GET',null,reg.data.token); assert.equal(activityRead.status,200); assert.equal(activityRead.data.activity.shopVisits,1);
+    await new Promise(r=>setTimeout(r,1550)); const greet=await req('/api/rooms/activity','POST',{action:'npc_greet'},guest.data.token); assert.equal(greet.status,201); assert.equal(greet.data.activity.npcGreetings,1);
+    const emptyChat=await req('/api/rooms/chat','POST',{message:'   '},guest.data.token); assert.equal(emptyChat.status,400);
+    const friendReq=await req('/api/friends/request','POST',{username:'nguoichoi2'},reg.data.token); assert.equal(friendReq.status,201);
+    const incoming=await req('/api/friends','GET',null,guest.data.token); assert.equal(incoming.data.incoming[0].username,'nguoichoi1');
+    const accept=await req('/api/friends/accept','POST',{username:'nguoichoi1'},guest.data.token); assert.equal(accept.status,200);
+    const friendList=await req('/api/friends','GET',null,reg.data.token); assert.ok(friendList.data.friends.includes('nguoichoi2'));
+    const limited=await req('/api/rooms/chat','POST',{message:'x'.repeat(241)},guest.data.token); assert.equal(limited.status,400);
+    const left=await req('/api/rooms/leave','POST',{},guest.data.token); assert.equal(left.status,200);
+    const afterLeave=await req('/api/rooms/players','GET',null,reg.data.token); assert.equal(afterLeave.data.players.length,1);
+    // Room and chat survive a server restart; sessions must be re-authenticated.
+    const unauth=await req('/api/save'); assert.equal(unauth.status,401);
+    const roomCode=room.data.code; const roomChat=await req('/api/rooms/chat','POST',{message:'Tin nhắn cần được lưu'},reg.data.token); assert.equal(roomChat.status,201);
+    child.kill('SIGTERM'); await new Promise(r=>child.once('exit',r));
+    const restarted=spawn(process.execPath,['server.js'],{cwd:__dirname,env:{...process.env,PORT:String(port),HOST:'127.0.0.1',VHK_DATA_DIR:dir},stdio:'ignore'});
+    try {
+      for(let i=0;i<60;i++){try{if((await fetch(base+'/health')).ok)break}catch{} await new Promise(r=>setTimeout(r,100));}
+      const relog=await req('/api/login','POST',{username:'nguoichoi1',password:'MatKhau!123'}); assert.equal(relog.status,200);
+      const restoredRoom=await req('/api/rooms/current','GET',null,relog.data.token); assert.equal(restoredRoom.data.room.code,roomCode);
+      const restoredChat=await req('/api/rooms/chat','GET',null,relog.data.token); assert.ok(restoredChat.data.messages.some(m=>m.message==='Tin nhắn cần được lưu'));
+      const restoredEvents=await req('/api/rooms/events','GET',null,relog.data.token); assert.ok(restoredEvents.data.events.some(e=>e.type==='emote'&&e.targetId==='wave'));
+      const restoredActivity=await req('/api/rooms/activity','GET',null,relog.data.token); assert.equal(restoredActivity.data.activity.shopVisits,1); assert.equal(restoredActivity.data.activity.npcGreetings,1);
+      const restoredShop=await req('/api/rooms/shop','GET',null,relog.data.token); assert.equal(restoredShop.data.shop.cash,0); assert.equal(restoredShop.data.shop.stock.pho,15); assert.equal(restoredShop.data.shop.orders.length,2); assert.equal(restoredShop.data.shop.ingredients.beef,0); assert.equal(restoredShop.data.shop.purchases.length,3); assert.equal(restoredShop.data.shop.staff.length,2); assert.deepEqual(restoredShop.data.shop.staff.find(x=>x.id===hireCook.data.staff.id).workShifts,['morning','evening']); assert.equal(restoredShop.data.shop.orders[0].status,'served'); assert.equal(restoredShop.data.shop.orders[1].status,'served'); assert.equal(restoredShop.data.shop.shift.paidDay,1); assert.equal(restoredShop.data.shop.shift.current,'morning'); assert.equal(restoredShop.data.shop.managerStaffId,hireServer.data.staff.id); assert.ok(restoredShop.data.shop.staff.every(x=>x.personality&&x.stamina<100&&x.skill>=1));
+      const restoredPlayers=await req('/api/rooms/players','GET',null,relog.data.token); assert.equal(restoredPlayers.data.players.length,1);
+      const logout=await req('/api/logout','POST',{},relog.data.token); assert.equal(logout.status,200);
+      let limitedAuth; for(let i=0;i<13;i++) limitedAuth=await req('/api/login','POST',{username:'nguoichoi1',password:'wrong-password'}); assert.equal(limitedAuth.status,429);
+      const revoked=await req('/api/me','GET',null,relog.data.token); assert.equal(revoked.status,401);
+    } finally {restarted.kill('SIGTERM'); await new Promise(r=>restarted.once('exit',r));}
+    console.log('PASS multiplayer API: register/login, duplicate rejection, cloud save, room join, directional presence, room chat, friends, auth guard, WebSocket handshake');
+  } finally {child.kill('SIGTERM');fs.rmSync(dir,{recursive:true,force:true});}
+})().catch(e=>{console.error(e);process.exit(1)});

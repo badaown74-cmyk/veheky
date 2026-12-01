@@ -1,0 +1,18 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const html=fs.readFileSync(require('node:path').join(__dirname,'index.html'),'utf8');
+assert.match(html,/id="accountBox"/, 'title screen exposes account controls');
+assert.match(html,/data-t="account-register"/, 'register action exists');
+assert.match(html,/data-t="account-login"/, 'login action exists');
+assert.match(html,/data-t="account-save"/, 'cloud save action exists');
+assert.match(html,/data-t="room-create"/, 'create room action exists');
+assert.match(html,/data-t="room-join"/, 'join room action exists');
+assert.match(html,/headers\.Authorization='Bearer '\+accountToken\(\)/, 'client authenticates API calls');
+assert.match(html,/async function multiplayerPulse\(force\)/, 'game periodically sends player heartbeat and fetches room roster');
+assert.match(html,/for\(const rp of MULTI_PLAYERS\)/, 'remote room members are drawn in the world render queue');
+assert.match(html,/MULTI_PLAYERS=\[\]/, 'remote player state is cleared when leaving or logging out');
+assert.match(html,/id="multiChat"/, 'room chat panel exists');
+assert.match(html,/drawChar\(c,rp\.x,rp\.y,G\.p\.look,rp\.dir\|\|0/, 'remote players use synchronized facing direction');
+assert.match(html,/data-t="friend-request"/, 'friend request control exists');
+assert.match(html,/refreshRoomChat/, 'room chat refresh is wired');
+console.log('PASS account UI and API integration');

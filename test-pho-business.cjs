@@ -1,0 +1,10 @@
+const fs=require('fs');const assert=require('assert');
+const html=fs.readFileSync(__dirname+'/index.html','utf8');
+assert.match(html,/pho:\{n:'Phở bò'/,'phở must be a real unlockable business line');
+assert.match(html,/recipe:\[/,'phở line must define ingredient recipes');
+for(const ingredient of ['Bánh phở','Thịt bò','Xương bò','Hành','Rau thơm']) assert(html.includes(ingredient),'missing ingredient: '+ingredient);
+assert(html.includes('drawPhoPreparation('),'phở stall must render a dedicated preparation sequence');
+assert(html.includes('VHK_KITCHEN.set(i,{at:Date.now(),qty,item:it[1],line:s.line,recipe:'),'sales must capture the selected recipe for the temporary cooking sequence');
+assert(html.includes('s+=phoRecipeCost(k,i)*w[i]'),'phở ingredient cost must feed the existing weighted restock-cost calculation');
+assert(!/phoInventory\s*:|phoIngredients\s*:/.test(html),'do not alter persisted save schema for transient kitchen state');
+console.log('Pho business system checks passed');
