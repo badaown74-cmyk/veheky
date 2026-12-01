@@ -12,7 +12,9 @@ assert.match(html,/async function multiplayerPulse\(force\)/, 'game periodically
 assert.match(html,/for\(const rp of MULTI_PLAYERS\)/, 'remote room members are drawn in the world render queue');
 assert.match(html,/MULTI_PLAYERS=\[\]/, 'remote player state is cleared when leaving or logging out');
 assert.match(html,/id="multiChat"/, 'room chat panel exists');
-assert.match(html,/drawChar\(c,rp\.x,rp\.y,G\.p\.look,rp\.dir\|\|0/, 'remote players use synchronized facing direction');
+assert.match(html,/drawChar\(c,rp\.x,rp\.y,rp\.look\|\|G\.p\.look,rp\.dir\|\|0/, 'remote players render their own synchronized appearance and facing direction');
+assert.match(html,/moving:!!\(G\.p\.mv\|\|v\[0\]\|\|v\[1\]\|\|V\.auto\),look:G\.p\.look/, 'client publishes its appearance with presence updates');
+assert.match(html,/new Map\(\(m\.players\|\|\[\]\)/, 'websocket roster is deduplicated by player id');
 assert.match(html,/data-t="friend-request"/, 'friend request control exists');
 assert.match(html,/refreshRoomChat/, 'room chat refresh is wired');
 console.log('PASS account UI and API integration');

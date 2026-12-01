@@ -1,8 +1,8 @@
 {
   "name": "via-he-ky-playtest-server",
-  "version": "0.48.0",
+  "version": "0.48.1",
   "private": true,
-  "description": "Via He Ky playtest server with staff manager, daily business reports and attendance tracking",
+  "description": "Via He Ky playtest server with synchronized multiplayer character appearance",
   "scripts": {
     "start": "node server.js",
     "test": "node test-account-ui.cjs && node test-multiplayer-api.cjs && node test-ingredient-inventory.cjs && node test-play-server.cjs && node test-pho-business.cjs && node test-pho-interaction-animation.cjs && node test-map-action-integration.cjs && node test-character-action-atlas.cjs && node test-character-sprites.cjs && node test-art-audio-fx.cjs"
